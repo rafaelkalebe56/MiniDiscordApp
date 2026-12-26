@@ -11,6 +11,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
+import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.os.Build
@@ -35,6 +36,8 @@ class ScreenCapture(
     private var audioThread: Thread? = null
     @Volatile private var running = true
     private var lastFrame = 0L
+    private var held: Image? = null
+    private val flush = Runnable { emit() }
     var hasAudio = false
         private set
 
@@ -54,9 +57,12 @@ class ScreenCapture(
     }
 
     private fun resize(sourceWidth: Int, sourceHeight: Int) {
-        val scale = minOf(1f, 1280f / max(sourceWidth, sourceHeight))
+        val scale = minOf(1f, 1600f / max(sourceWidth, sourceHeight))
         val width = (sourceWidth * scale).toInt() / 2 * 2
         val height = (sourceHeight * scale).toInt() / 2 * 2
+        handler.removeCallbacks(flush)
+        held?.close()
+        held = null
         val next = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
         next.setOnImageAvailableListener({ send(it) }, handler)
         val current = display
@@ -75,16 +81,31 @@ class ScreenCapture(
 
     private fun send(source: ImageReader) {
         val image = try { source.acquireLatestImage() } catch (error: IllegalStateException) { null } ?: return
+        held?.close()
+        held = image
+        emit()
+    }
+
+    // Guarda o quadro mais novo até dar para enviar, para a imagem final não se perder.
+    private fun emit() {
+        handler.removeCallbacks(flush)
+        val image = held ?: return
+        if (!running) return
+        val now = SystemClock.elapsedRealtime()
+        val wait = lastFrame + (if (Bridge.videoReady) 66 else 1000) - now
+        if (wait > 0) {
+            handler.postDelayed(flush, minOf(wait, 66))
+            return
+        }
+        held = null
         image.use {
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastFrame < 80 || (!Bridge.videoReady && now - lastFrame < 1000)) return
             val plane = it.planes[0]
             val full = Bitmap.createBitmap(plane.rowStride / plane.pixelStride, it.height, Bitmap.Config.ARGB_8888)
             full.copyPixelsFromBuffer(plane.buffer)
             val bitmap = Bitmap.createBitmap(full, 0, 0, it.width, it.height)
             val output = ByteArrayOutputStream()
             output.write(0)
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 65, output)
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 80, output)
             if (bitmap !== full) bitmap.recycle()
             full.recycle()
             lastFrame = now
@@ -139,6 +160,9 @@ class ScreenCapture(
         display?.release()
         projection.stop()
         handler.post {
+            handler.removeCallbacks(flush)
+            held?.close()
+            held = null
             reader?.close()
             worker.quitSafely()
         }
