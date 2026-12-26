@@ -14,27 +14,50 @@
   const finish = () => {
     if (!share) return;
     clearInterval(share.timer);
+    share.writer?.close().catch(() => {});
+    share.image?.close();
     share.audio?.close();
     share = null;
   };
 
-  const start = (withAudio) => {
-    finish();
+  // O canvas só gera quadro quando a página é redesenhada, o que quase para com o app
+  // em segundo plano. O gerador recebe cada quadro direto; o canvas fica de reserva.
+  const videoSource = () => {
+    if (window.MediaStreamTrackGenerator && window.VideoFrame) {
+      const track = new MediaStreamTrackGenerator({ kind: 'video' });
+      const writer = track.writable.getWriter();
+      let busy = false;
+      const push = (image) => {
+        if (!image || busy) return;
+        busy = true;
+        const frame = new VideoFrame(image, { timestamp: Math.round(performance.now() * 1000) });
+        writer.write(frame).catch(() => frame.close()).finally(() => { busy = false; });
+      };
+      return { stream: new MediaStream([track]), video: track, writer, push };
+    }
     const canvas = document.createElement('canvas');
-    canvas.width = 720;
-    canvas.height = 1280;
     const paint = canvas.getContext('2d');
-    paint.fillRect(0, 0, canvas.width, canvas.height);
     const stream = canvas.captureStream(0);
     const video = stream.getVideoTracks()[0];
-    const current = share = { canvas, paint, video, audio: null, output: null, at: 0, image: null };
-    const push = () => {
-      if (current.image) paint.drawImage(current.image, 0, 0);
-      else paint.fillRect(0, 0, canvas.width, canvas.height);
+    const push = (image) => {
+      if (!image) return;
+      if (canvas.width !== image.width || canvas.height !== image.height) {
+        canvas.width = image.width;
+        canvas.height = image.height;
+      }
+      paint.drawImage(image, 0, 0);
       video.requestFrame();
     };
-    current.push = push;
-    current.timer = setInterval(push, 500);
+    return { stream, video, writer: null, push };
+  };
+
+  const start = (withAudio) => {
+    finish();
+    const { stream, video, writer, push } = videoSource();
+    const current = share = { video, writer, audio: null, output: null, at: 0, image: null };
+    current.push = () => push(current.image);
+    // Reenvia a última imagem, para quem entra depois não ficar com a tela preta.
+    current.timer = setInterval(current.push, 500);
     if (withAudio) {
       current.audio = new AudioContext({ sampleRate: 48000 });
       current.output = current.audio.createMediaStreamDestination();
@@ -51,7 +74,6 @@
         }
       };
     });
-    push();
     return stream;
   };
 
@@ -59,10 +81,9 @@
     const current = share;
     try {
       const image = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
-      if (current !== share || !current) return;
-      if (current.canvas.width !== image.width || current.canvas.height !== image.height) {
-        current.canvas.width = image.width;
-        current.canvas.height = image.height;
+      if (!current || current !== share) {
+        image.close();
+        return;
       }
       current.image?.close();
       current.image = image;
