@@ -114,5 +114,18 @@
     native.postMessage(now ? 'call-on' : 'call-off');
   }, 1500);
 
+  // Ajustes da tela de chamada dentro do app: nada desliza e o botão Tela aparece.
+  addEventListener('DOMContentLoaded', () => {
+    const style = document.createElement('style');
+    style.textContent = `
+      html { overflow: hidden; overscroll-behavior: none; }
+      body { overscroll-behavior: none; }
+      .room-screen { position: fixed; inset: 0; min-height: 0; overflow: hidden; }
+      #room-screen .control-dock .dock-button { flex: 0 1 62px; width: auto; min-width: 0; }
+    `;
+    document.head.append(style);
+    document.getElementById('share-button')?.classList.remove('desktop-only');
+  });
+
   native.postMessage('ready');
 })();
