@@ -5,7 +5,6 @@ import android.app.Application
 import android.content.Intent
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import android.media.ToneGenerator
 import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
@@ -70,6 +69,7 @@ object Room {
     var forceMuted by mutableStateOf(false)
     var sharing by mutableStateOf(false)
     var arrival by mutableStateOf("")
+    var blocked by mutableStateOf("")
     var chatOpen by mutableStateOf(false)
     var unread by mutableStateOf(0)
     var messages by mutableStateOf(listOf<Message>())
@@ -266,6 +266,7 @@ object Room {
         chatOpen = false
         replyTo = null
         arrival = ""
+        Sounds.stopPortal()
         rtc.micTrack?.setEnabled(false)
         routeAudio(false)
         CallService.stop(app)
@@ -323,7 +324,12 @@ object Room {
                 status == 423 || status == 401 || status == 403 -> {
                     stopShare()
                     stopLocal()
-                    toast(error.message ?: "Você saiu da sala.")
+                    val message = error.message.orEmpty()
+                    blocked = when {
+                        status == 423 -> if (message.startsWith("A sala foi trancada")) "locked" else "kick"
+                        status == 403 && message.startsWith("Sua conta foi banida") -> "ban"
+                        else -> ""
+                    }
                     if (status == 401) {
                         Api.token = ""
                         screen = Screen.ENTRY
@@ -354,10 +360,10 @@ object Room {
         val payload = event.getJSONObject("payload")
         val user = payload.optString("user_id")
         when (event.getString("kind")) {
-            "owner_join" -> if (effect) ownerArrival(payload.optString("name")) else beep(ToneGenerator.TONE_PROP_BEEP)
-            "member_join" -> beep(ToneGenerator.TONE_PROP_BEEP)
-            "member_leave" -> beep(ToneGenerator.TONE_PROP_BEEP2)
-            "share_started" -> beep(ToneGenerator.TONE_PROP_ACK)
+            "owner_join" -> if (effect) ownerArrival(payload.optString("name")) else Sounds.event("join")
+            "member_join" -> Sounds.event("join")
+            "member_leave" -> Sounds.event("leave")
+            "share_started" -> Sounds.event("shareOn")
             "profile_changed", "profile_photo" -> {
                 photoVersion++
                 messageCursor = 0
@@ -369,7 +375,7 @@ object Room {
                 Voice.stopIf(id)
                 messages = messages.filter { it.id != id }
             }
-            "share_stopped" -> if (user != me?.id) beep(ToneGenerator.TONE_PROP_NACK)
+            "share_stopped" -> if (user != me?.id) Sounds.event("shareOff")
         }
     }
 
@@ -524,6 +530,7 @@ object Room {
     private fun setMic(muted: Boolean) {
         micMuted = muted
         rtc.micTrack?.setEnabled(!muted)
+        Sounds.event("mic", muted)
         presence()
         CallService.refresh(app)
     }
@@ -539,6 +546,7 @@ object Room {
         deafened = !deafened
         peers.keys.forEach { applyVolume(it) }
         tell("audio_muted", deafened)
+        Sounds.event("audio", deafened)
         CallService.refresh(app)
     }
 
@@ -665,7 +673,7 @@ object Room {
         val others = fresh.count { it.senderId != me?.id }
         if (!first && others > 0 && !chatOpen) {
             unread += others
-            beep(ToneGenerator.TONE_PROP_BEEP)
+            Sounds.event("message")
         }
     }
 
@@ -758,26 +766,31 @@ object Room {
     }
 
 
-    private fun beep(tone: Int) {
-        if (deafened) return
-        try {
-            val generator = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 45)
-            generator.startTone(tone, 140)
-            scope.launch {
-                delay(300)
-                generator.release()
-            }
-        } catch (error: RuntimeException) { }
+    fun unblock() {
+        if (blocked == "ban") {
+            Api.token = ""
+            me = null
+            screen = Screen.ENTRY
+        } else enter()
+        blocked = ""
+    }
+
+    fun checkLock() = launch {
+        if (!Api.get("/api/status").optBoolean("locked")) {
+            blocked = ""
+            enter()
+        }
     }
 
     private fun ownerArrival(name: String) {
         arrival = name
-        beep(ToneGenerator.TONE_PROP_PROMPT)
+        Sounds.portal()
         val vibrator = app.getSystemService(Vibrator::class.java)
-        vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 90, 60, 90, 60, 220), -1))
+        vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(40, 300, 50, 250, 60, 200, 80, 150, 300, 60, 200, 250, 60, 390, 60, 390, 60, 390, 60), -1))
         scope.launch {
-            delay(3200)
+            delay(8000)
             arrival = ""
+            Sounds.stopPortal()
         }
     }
 

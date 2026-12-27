@@ -21,6 +21,13 @@ O projeto começa a ser versionado na **1.0.1**, no formato `MAIOR.MENOR.CORREÇ
 | `x.1.x` (menor) | Funcionalidade nova e maior, ou refatoração de blocos maiores. |
 | `1.x.x` (maior) | Refatoração parcial ou total, com quebra de compatibilidade em partes maiores do código. |
 
+### 1.1.0
+- Ajustes e Dono no topo, barra de tarefas em vidro e telas com botão de voltar
+- Animação e som de entrada do dono e sons da chamada iguais aos do site
+- Gravação com onda, pausa e envio; reprodução com onda e toque para avançar
+- Telas de banido, removido e sala trancada
+- Ícones redesenhados
+
 ### 1.0.1
 - Animação deslizante entre Entrar e Criar conta
 - Ícone de cadeado e botão de mostrar ou esconder a senha

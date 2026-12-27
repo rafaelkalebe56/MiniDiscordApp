@@ -43,6 +43,7 @@ fun AppScreen() {
                 Screen.LEFT -> LeftScreen()
                 Screen.ROOM -> RoomScreen()
             }
+            if (Room.blocked.isNotEmpty()) BlockedScreen(Room.blocked)
             Toast(Modifier.align(Alignment.TopCenter))
             if (Room.arrival.isNotEmpty()) Arrival(Room.arrival)
             val me = Room.me
@@ -60,18 +61,6 @@ private fun Toast(modifier: Modifier) {
         Room.notice = ""
     }
     Text(text, modifier.padding(16.dp).clip(CardShape).background(Surface2).padding(14.dp), color = Ink)
-}
-
-@Composable
-private fun Arrival(name: String) {
-    Box(Modifier.fillMaxSize().background(Color(0xD9000000)), Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Glyph(R.drawable.ic_crown, null, Gold, 88.dp)
-            Spacer(Modifier.height(12.dp))
-            Text(name, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Gold)
-            Text("entrou na chamada", color = Ink)
-        }
-    }
 }
 
 @Composable
@@ -166,9 +155,16 @@ private fun RoomScreen() {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Na chamada", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("${Room.people.size} de 5", color = Muted, fontSize = 13.sp)
+                Text(
+                    "${Room.people.size} de 5 · " + if (Room.online) "Conectado" else "Reconectando",
+                    color = if (Room.online) Green else Red, fontSize = 13.sp,
+                )
             }
-            Text(if (Room.online) "Conectado" else "Reconectando", color = if (Room.online) Green else Red, fontSize = 13.sp)
+            if (me.owner) {
+                RoundButton(R.drawable.ic_owner, "Painel do dono", Gold) { owner = true }
+                Spacer(Modifier.width(10.dp))
+            }
+            RoundButton(R.drawable.ic_sliders, "Ajustes") { settings = true }
         }
 
         if (Room.sharing) {
@@ -222,8 +218,6 @@ private fun RoomScreen() {
                 if (Room.sharing) Room.stopShare()
                 else permission.launch(context.getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
             },
-            onSettings = { settings = true },
-            onOwner = { owner = true },
         )
     }
 
@@ -266,8 +260,8 @@ private fun PersonCard(person: Person, myId: String, modifier: Modifier, open: (
 }
 
 @Composable
-private fun Dock(onShare: () -> Unit, onSettings: () -> Unit, onOwner: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(10.dp).clip(CardShape).background(Surface1).padding(4.dp)) {
+private fun Dock(onShare: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(10.dp).glass(32, false).padding(4.dp)) {
         val mic = if (Room.micMuted) Red else Green
         DockButton(if (Room.micMuted) R.drawable.ic_mic_off else R.drawable.ic_mic, "Microfone", mic) { Room.toggleMic() }
         val audio = if (Room.deafened) Red else Green
@@ -277,8 +271,6 @@ private fun Dock(onShare: () -> Unit, onSettings: () -> Unit, onOwner: () -> Uni
             Room.unread = 0
             Room.chatOpen = true
         }
-        if (Room.me?.owner == true) DockButton(R.drawable.ic_owner, "Dono", Red, onClick = onOwner)
-        DockButton(R.drawable.ic_settings, "Ajustes", Ink, onClick = onSettings)
         DockButton(R.drawable.ic_leave, "Sair", Red) { Room.leave() }
     }
 }

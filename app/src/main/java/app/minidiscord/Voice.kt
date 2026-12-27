@@ -26,6 +26,11 @@ object Voice {
         private set
     var progress by mutableStateOf(0f)
         private set
+    var paused by mutableStateOf(false)
+        private set
+    var levels by mutableStateOf(List(36) { 0.05f })
+        private set
+    @Volatile private var level = 0f
     @Volatile private var capturing = false
     @Volatile private var samples = 0L
     @Volatile private var failed = false
@@ -36,9 +41,12 @@ object Voice {
 
     private val tick = object : Runnable {
         override fun run() {
-            if (recording) elapsed = (samples / 48000).toInt()
+            if (recording) {
+                elapsed = (samples / 48000).toInt()
+                if (!paused) levels = levels.drop(1) + level.coerceIn(0.05f, 1f)
+            }
             player?.let { if (it.duration > 0) progress = it.currentPosition.toFloat() / it.duration }
-            if (recording || player != null) main.postDelayed(this, 200)
+            if (recording || player != null) main.postDelayed(this, 100)
         }
     }
 
@@ -49,6 +57,8 @@ object Voice {
         samples = 0
         elapsed = 0
         failed = false
+        paused = false
+        levels = List(36) { 0.05f }
         capturing = true
         recording = true
         val target = file
@@ -98,6 +108,13 @@ object Voice {
                     val count = if (capturing && samples < 48000 * 60) input.read(frame, 960) else 0
                     if (count > 0) {
                         if (Denoiser.enabled) denoiser.process(frame, count)
+                        var peak = 0
+                        for (i in 0 until count / 2) peak = maxOf(peak, kotlin.math.abs(frame.getShort(i * 2).toInt()))
+                        level = peak / 12000f
+                        if (paused) {
+                            codec.queueInputBuffer(slot, 0, 0, time, 0)
+                            continue
+                        }
                         frame.position(0).limit(count)
                         codec.getInputBuffer(slot)!!.put(frame)
                         codec.queueInputBuffer(slot, 0, count, time, 0)
@@ -172,6 +189,14 @@ object Voice {
                 Room.toast("Não foi possível tocar o áudio.")
             }
         }
+    }
+
+    fun togglePause() {
+        paused = !paused
+    }
+
+    fun seek(fraction: Float) {
+        player?.let { it.seekTo((it.duration * fraction.coerceIn(0f, 1f)).toInt()) }
     }
 
     fun stopIf(messageId: String) {

@@ -126,35 +126,28 @@ fun SettingsDialog(close: () -> Unit) {
             if (bytes != null) Room.setPhoto(bytes)
         }
     }
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text("Ajustes") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                var focus by remember { mutableStateOf(Denoiser.enabled) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Redução de ruído", Modifier.weight(1f))
-                    Switch(focus, { on -> focus = on; Room.rtc.setDenoise(on) })
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(me.id, me.name, me.hasPhoto, 64.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        TextButton({ pick.launch("image/*") }) { Text("Trocar foto") }
-                        if (me.hasPhoto) TextButton({ Room.setPhoto(null) }) { Text("Remover foto", color = Red) }
-                    }
-                }
-                OutlinedTextField(name, { if (it.length <= 15) name = it }, label = { Text("Nome") }, singleLine = true)
-                TextButton({ Room.rename(name) }, enabled = name.isNotEmpty() && name != me.name) { Text("Salvar nome") }
-                Text(Api.server, color = Muted, fontSize = 12.sp)
-                MenuItem(R.drawable.ic_leave, "Sair da conta (ou trocar de sala)", Red) {
-                    close()
-                    Room.logout()
-                }
+    Page("Ajustes", close) {
+        var focus by remember { mutableStateOf(Denoiser.enabled) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Redução de ruído", Modifier.weight(1f))
+            Switch(focus, { on -> focus = on; Room.rtc.setDenoise(on) })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Avatar(me.id, me.name, me.hasPhoto, 64.dp)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                TextButton({ pick.launch("image/*") }) { Text("Trocar foto") }
+                if (me.hasPhoto) TextButton({ Room.setPhoto(null) }) { Text("Remover foto", color = Red) }
             }
-        },
-        confirmButton = { TextButton(close) { Text("Fechar") } },
-    )
+        }
+        OutlinedTextField(name, { if (it.length <= 15) name = it }, label = { Text("Nome") }, singleLine = true)
+        TextButton({ Room.rename(name) }, enabled = name.isNotEmpty() && name != me.name) { Text("Salvar nome") }
+        Text(Api.server, color = Muted, fontSize = 12.sp)
+        MenuItem(R.drawable.ic_leave, "Sair da conta (ou trocar de sala)", Red) {
+            close()
+            Room.logout()
+        }
+    }
 }
 
 private data class Account(val id: String, val name: String, val banned: Boolean, val hasPhoto: Boolean, val created: Double, val bannedAt: Double)
@@ -182,28 +175,21 @@ fun OwnerDialog(close: () -> Unit) {
         }
     }
     val reload = { version++; Unit }
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text("Painel do dono") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Glyph(if (locked) R.drawable.ic_lock_room else R.drawable.ic_unlock_room, null, Red)
-                    Text("  Sala trancada", Modifier.weight(1f))
-                    Switch(locked, { on -> locked = on; Room.admin("lock", JSONObject().put("on", on), reload) })
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Glyph(R.drawable.ic_effect, null, Red)
-                    Text("  Efeito de entrada", Modifier.weight(1f))
-                    Switch(effect, { on -> effect = on; Room.admin("effect", JSONObject().put("on", on), reload) })
-                }
-                Spacer(Modifier.height(12.dp))
-                Section("Contas registradas", R.drawable.ic_accounts, accounts, false, reload) { deleting = it }
-                Section("Banidos", R.drawable.ic_bans, accounts.filter { it.banned }, true, reload) { deleting = it }
-            }
-        },
-        confirmButton = { TextButton(close) { Text("Fechar") } },
-    )
+    Page("Painel do dono", close) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Glyph(if (locked) R.drawable.ic_lock_room else R.drawable.ic_unlock_room, null, Red)
+            Text("  Sala trancada", Modifier.weight(1f))
+            Switch(locked, { on -> locked = on; Room.admin("lock", JSONObject().put("on", on), reload) })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Glyph(R.drawable.ic_effect, null, Red)
+            Text("  Efeito de entrada", Modifier.weight(1f))
+            Switch(effect, { on -> effect = on; Room.admin("effect", JSONObject().put("on", on), reload) })
+        }
+        Spacer(Modifier.height(12.dp))
+        Section("Contas registradas", R.drawable.ic_accounts, accounts, false, reload) { deleting = it }
+        Section("Banidos", R.drawable.ic_bans, accounts.filter { it.banned }, true, reload) { deleting = it }
+    }
     deleting?.let { account ->
         Confirm("Excluir ${account.name}?", "As mensagens da conta também são apagadas.", "Excluir", {
             Room.admin("delete", target(account.id), reload)

@@ -1,5 +1,14 @@
 package app.minidiscord
 
+import kotlin.math.sin
+import kotlin.math.abs
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -41,9 +50,12 @@ fun ChatScreen() {
             Room.typing(false)
         }
     }
-    Column(Modifier.fillMaxSize().background(Background).imePadding()) {
+    BackHandler { Room.chatOpen = false }
+    Surface(Modifier.fillMaxSize(), color = Background) {}
+    Column(Modifier.fillMaxSize().background(Background).clickable(enabled = false) {}.imePadding()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ Room.chatOpen = false }) { Glyph(R.drawable.ic_close, "Fechar chat") }
+            RoundButton(R.drawable.ic_back, "Voltar") { Room.chatOpen = false }
+            Spacer(Modifier.width(14.dp))
             Text("Mensagens", fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         LazyColumn(
@@ -81,10 +93,7 @@ fun ChatScreen() {
         }
         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (Voice.recording) {
-                Text("${Voice.elapsed}s / 60s", color = Red)
-                IconButton({ Voice.stop(false) }) { Glyph(R.drawable.ic_trash, "Descartar", Red) }
-                Text("Gravando… (até 1 minuto)", Modifier.weight(1f), color = Red)
-                IconButton({ Voice.stop(true) }) { Glyph(R.drawable.ic_send, "Enviar áudio", Green) }
+                RecordPanel()
             } else {
                 OutlinedTextField(text, { text = it }, Modifier.weight(1f), placeholder = { Text("Mensagem") }, maxLines = 5)
                 if (text.isEmpty()) IconButton({ Voice.record() }) { Glyph(R.drawable.ic_mic, "Gravar áudio") }
@@ -122,7 +131,13 @@ private fun MessageRow(message: Message, open: () -> Unit) {
                         Glyph(if (playing) R.drawable.ic_pause else R.drawable.ic_play, if (playing) "Parar" else "Ouvir")
                     }
                     Column(Modifier.weight(1f)) {
-                        LinearProgressIndicator(progress = { if (playing) Voice.progress else 0f }, modifier = Modifier.fillMaxWidth(), color = Green)
+                        Wave(
+                            List(32) { 0.2f + 0.8f * abs(sin((message.id.hashCode() % 97 + it) * 1.7f)) },
+                            if (playing) Voice.progress else 0f,
+                            Modifier.fillMaxWidth().height(30.dp).pointerInput(playing) {
+                                detectTapGestures { if (playing) Voice.seek(it.x / size.width) }
+                            },
+                        )
                         Text("Áudio · ${message.duration.toInt()}s", color = Muted, fontSize = 12.sp)
                     }
                 }
@@ -152,4 +167,30 @@ private fun MessageMenu(message: Message, close: () -> Unit) {
         },
         confirmButton = { TextButton(close) { Text("Fechar") } },
     )
+}
+
+@Composable
+private fun Wave(levels: List<Float>, played: Float, modifier: Modifier) {
+    Canvas(modifier) {
+        val step = size.width / levels.size
+        levels.forEachIndexed { index, level ->
+            val x = step * index + step / 2
+            val half = (size.height * level / 2).coerceAtLeast(1.5f)
+            drawLine(
+                if (index.toFloat() / levels.size < played) Green else Muted,
+                Offset(x, size.height / 2 - half), Offset(x, size.height / 2 + half), step * 0.5f, StrokeCap.Round,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowScope.RecordPanel() {
+    RoundButton(R.drawable.ic_trash, "Apagar", Red) { Voice.stop(false) }
+    Spacer(Modifier.width(8.dp))
+    Text("%d:%02d".format(Voice.elapsed / 60, Voice.elapsed % 60), color = if (Voice.paused) Muted else Red)
+    Wave(Voice.levels, 1f, Modifier.weight(1f).height(36.dp).padding(horizontal = 8.dp))
+    RoundButton(if (Voice.paused) R.drawable.ic_mic else R.drawable.ic_pause, if (Voice.paused) "Continuar" else "Pausar") { Voice.togglePause() }
+    Spacer(Modifier.width(8.dp))
+    RoundButton(R.drawable.ic_send, "Enviar áudio", Green) { Voice.stop(true) }
 }
