@@ -29,3 +29,6 @@ SOFTWARE.
 
 RNNoise: BSD-3-Clause, Xiph.Org Foundation e colaboradores
 https://github.com/xiph/rnnoise/blob/main/COPYING
+
+RNNoise 0.1.1: BSD-3-Clause, Xiph.Org Foundation e colaboradores
+https://github.com/xiph/rnnoise/blob/v0.1.1/COPYING

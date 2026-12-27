@@ -1,5 +1,6 @@
 package app.minidiscord
 
+import android.media.AudioFormat
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjection
@@ -10,7 +11,6 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
 
-/** Um participante do outro lado da chamada. */
 class Peer(val userId: String, val polite: Boolean) {
     lateinit var connection: PeerConnection
     val lock = kotlinx.coroutines.sync.Mutex()
@@ -20,9 +20,10 @@ class Peer(val userId: String, val polite: Boolean) {
     val pending = mutableListOf<IceCandidate>()
 }
 
-/** Parte do WebRTC: microfone, conexões e captura da tela. */
 class Rtc(private val context: Context) {
     val egl: EglBase = EglBase.create()
+    private val denoiser = Denoiser()
+    private val prefs = context.getSharedPreferences("audio", Context.MODE_PRIVATE)
     private val factory: PeerConnectionFactory
     private var audioSource: AudioSource? = null
     var micTrack: AudioTrack? = null
@@ -37,13 +38,25 @@ class Rtc(private val context: Context) {
     var iceServers: List<PeerConnection.IceServer> =
         listOf(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer())
 
+    fun setDenoise(on: Boolean) {
+        Denoiser.enabled = on
+        prefs.edit().putBoolean("denoise", on).apply()
+    }
+
     init {
+        Denoiser.enabled = prefs.getBoolean("denoise", true)
         PeerConnectionFactory.initialize(
             PeerConnectionFactory.InitializationOptions.builder(context).createInitializationOptions()
         )
         val device = JavaAudioDeviceModule.builder(context)
             .setUseHardwareAcousticEchoCanceler(true)
-            .setUseHardwareNoiseSuppressor(true)
+            .setUseHardwareNoiseSuppressor(!Denoiser.available)
+            .setSampleRate(48000)
+            .setAudioRecordDataCallback { format, channels, rate, buffer ->
+                if (Denoiser.enabled && format == AudioFormat.ENCODING_PCM_16BIT && channels == 1 && rate == 48000) {
+                    denoiser.process(buffer, buffer.capacity())
+                }
+            }
             .createAudioDeviceModule()
         factory = PeerConnectionFactory.builder()
             .setAudioDeviceModule(device)
@@ -56,8 +69,9 @@ class Rtc(private val context: Context) {
     fun startMic() {
         if (micTrack != null) return
         val constraints = MediaConstraints().apply {
-            listOf("googEchoCancellation", "googNoiseSuppression", "googAutoGainControl", "googHighpassFilter")
+            listOf("googEchoCancellation", "googAutoGainControl", "googHighpassFilter")
                 .forEach { mandatory.add(MediaConstraints.KeyValuePair(it, "true")) }
+            mandatory.add(MediaConstraints.KeyValuePair("googNoiseSuppression", (!Denoiser.available).toString()))
         }
         val source = factory.createAudioSource(constraints)
         audioSource = source
@@ -72,7 +86,6 @@ class Rtc(private val context: Context) {
         }
         val connection = factory.createPeerConnection(config, observer) ?: return false
         peer.connection = connection
-        // Sem streamIds: o site trata áudio com stream como sendo o som de uma tela.
         val mic = micTrack
         if (mic != null) connection.addTrack(mic, emptyList())
         else connection.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO)

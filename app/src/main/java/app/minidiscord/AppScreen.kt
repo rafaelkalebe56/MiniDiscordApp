@@ -10,9 +10,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -38,9 +35,11 @@ import kotlinx.coroutines.delay
 fun AppScreen() {
     Surface(Modifier.fillMaxSize(), color = Background) {
         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-            when (Room.screen) {
+            var linked by rememberSaveable { mutableStateOf(false) }
+            if (!linked && Room.screen != Screen.ROOM) LinkScreen { linked = true }
+            else when (Room.screen) {
                 Screen.LOADING -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Ink)
-                Screen.ENTRY -> EntryScreen()
+                Screen.ENTRY -> EntryScreen { linked = false }
                 Screen.LEFT -> LeftScreen()
                 Screen.ROOM -> RoomScreen()
             }
@@ -98,8 +97,7 @@ private fun PasswordDialog() {
 }
 
 @Composable
-private fun EntryScreen() {
-    var server by rememberSaveable { mutableStateOf(Api.server) }
+private fun EntryScreen(changeLink: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
@@ -112,24 +110,20 @@ private fun EntryScreen() {
         Glyph(R.drawable.ic_chat, null, Ink, 44.dp)
         Text("Mini Discord", fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Text(if (register) "Crie sua conta na sala." else "Entre na sala.", color = Muted)
-        OutlinedTextField(
-            server, { server = it }, Modifier.fillMaxWidth(), label = { Text("Link da sala") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-        )
         OutlinedTextField(name, { if (it.length <= 15) name = it }, Modifier.fillMaxWidth(), label = { Text("Nome") }, singleLine = true)
         PasswordField(password) { password = it }
         if (Room.ownerSetup || Room.entryError.contains("proprietário")) {
             OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(), label = { Text("Código do proprietário (Termux)") }, singleLine = true)
         }
         if (Room.entryError.isNotEmpty()) Text(Room.entryError, color = Red)
-        Button(
-            { Room.authenticate(server, name, password, register, code) },
-            Modifier.fillMaxWidth().height(52.dp),
-            enabled = server.isNotBlank() && name.isNotEmpty() && password.length >= 8,
-        ) { Text(if (register) "Criar conta" else "Entrar") }
+        GlassButton(
+            if (register) "Criar conta" else "Entrar", Color(0xFFA896FF),
+            enabled = name.isNotEmpty() && password.length >= 8,
+        ) { Room.authenticate(Api.server, name, password, register, code) }
         TextButton({ register = !register }, Modifier.align(Alignment.CenterHorizontally)) {
             Text(if (register) "Já tenho conta" else "Criar uma conta")
         }
+        TextButton(changeLink, Modifier.align(Alignment.CenterHorizontally)) { Text("Trocar link", color = Muted) }
     }
 }
 
@@ -145,7 +139,7 @@ private fun LeftScreen() {
         Text(me.name, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         Text("Você está fora da sala.", color = Muted)
         Spacer(Modifier.height(24.dp))
-        Button({ Room.enter() }, Modifier.fillMaxWidth().height(52.dp)) { Text("Entrar na chamada") }
+        GlassButton("Entrar na chamada", Green) { Room.enter() }
         TextButton({ Room.logout() }) { Text("Sair da conta", color = Red) }
     }
 }
@@ -200,11 +194,23 @@ private fun RoomScreen() {
         }
 
         if (shares.isEmpty()) {
-            LazyVerticalGrid(
-                GridCells.Fixed(2), Modifier.weight(1f).padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(Room.people, key = { it.id }) { PersonCard(it, me.id) { selected = it.id } }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(12.dp)) {
+                val available = maxHeight
+                val width = if (Room.people.size <= 1) 220.dp else minOf(200.dp, (maxWidth - 12.dp) / 2)
+                Box(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = available),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Room.people.forEach { person ->
+                            key(person.id) { PersonCard(person, me.id, Modifier.width(width)) { selected = person.id } }
+                        }
+                    }
+                }
             }
         } else {
             LazyColumn(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -239,9 +245,9 @@ private fun RoomScreen() {
 }
 
 @Composable
-private fun PersonCard(person: Person, myId: String, open: () -> Unit) {
+private fun PersonCard(person: Person, myId: String, modifier: Modifier, open: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(CardShape).background(Surface1)
+        modifier.clip(CardShape).background(Surface1)
             .clickable(enabled = person.id != myId, onClick = open).padding(vertical = 20.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

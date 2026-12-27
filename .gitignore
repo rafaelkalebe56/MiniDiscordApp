@@ -4,3 +4,5 @@ app/build/
 *.jks
 *.keystore
 *.b64
+app/src/main/cpp/rnnoise/
+.cxx/

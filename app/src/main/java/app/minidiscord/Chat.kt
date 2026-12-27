@@ -34,7 +34,6 @@ fun ChatScreen() {
         Room.unread = 0
         list.scrollToItem(0)
     }
-    // Avisa os outros que você está digitando e para depois de 2 segundos parado.
     LaunchedEffect(text) {
         if (text.isEmpty()) Room.typing(false) else {
             Room.typing(true)
@@ -82,6 +81,7 @@ fun ChatScreen() {
         }
         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (Voice.recording) {
+                Text("${Voice.elapsed}s / 60s", color = Red)
                 IconButton({ Voice.stop(false) }) { Glyph(R.drawable.ic_trash, "Descartar", Red) }
                 Text("Gravando… (até 1 minuto)", Modifier.weight(1f), color = Red)
                 IconButton({ Voice.stop(true) }) { Glyph(R.drawable.ic_send, "Enviar áudio", Green) }
@@ -121,7 +121,10 @@ private fun MessageRow(message: Message, open: () -> Unit) {
                     IconButton({ Voice.toggle(message.id) }) {
                         Glyph(if (playing) R.drawable.ic_pause else R.drawable.ic_play, if (playing) "Parar" else "Ouvir")
                     }
-                    Text("Áudio · ${message.duration.toInt()}s")
+                    Column(Modifier.weight(1f)) {
+                        LinearProgressIndicator(progress = { if (playing) Voice.progress else 0f }, modifier = Modifier.fillMaxWidth(), color = Green)
+                        Text("Áudio · ${message.duration.toInt()}s", color = Muted, fontSize = 12.sp)
+                    }
                 }
             } else {
                 Text(message.content)

@@ -18,6 +18,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.11.1
+      - name: RNNoise
+        run: git clone --depth 1 --branch v0.1.1 https://github.com/xiph/rnnoise.git app/src/main/cpp/rnnoise && rm -rf app/src/main/cpp/rnnoise/.git
       - name: Build
         run: |
           if [ -n "$KEYSTORE_B64" ]; then

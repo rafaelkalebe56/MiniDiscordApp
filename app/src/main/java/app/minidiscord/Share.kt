@@ -25,7 +25,6 @@ import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoTrack
 import kotlin.math.roundToInt
 
-/** Desenha o vídeo recebido; avisa a proporção real para nada ser cortado. */
 @Composable
 private fun Video(track: VideoTrack, modifier: Modifier, onRatio: (Float) -> Unit) {
     key(track) {
@@ -91,7 +90,6 @@ fun ShareViewer(person: Person, track: VideoTrack, close: () -> Unit) {
         val height = if (tall) boxHeight else boxWidth / ratio
         val size = with(density) { Modifier.requiredSize((width * zoom).toDp(), (height * zoom).toDp()) }
         Video(track, Modifier.offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }.then(size)) { ratio = it }
-        // Camada transparente para os gestos: zoom no ponto dos dedos e arrastar.
         Box(
             Modifier.fillMaxSize().pointerInput(width, height, boxWidth, boxHeight) {
                 detectTransformGestures { centroid, pan, change, _ ->

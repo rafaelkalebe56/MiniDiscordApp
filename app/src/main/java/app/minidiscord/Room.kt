@@ -50,7 +50,6 @@ private fun JSONObject.toMessage() = Message(
     optDouble("created_at"), optBoolean("sender_has_photo")
 )
 
-/** Estado da sala. Fica fora da Activity para a chamada continuar em segundo plano. */
 @SuppressLint("StaticFieldLeak")
 object Room {
     lateinit var app: Application
@@ -97,7 +96,6 @@ object Room {
         app = application
         Api.init(application)
         rtc = Rtc(application)
-        // Acompanha a rotação da tela mesmo com o app em segundo plano.
         application.getSystemService(DisplayManager::class.java).registerDisplayListener(
             object : DisplayManager.DisplayListener {
                 override fun onDisplayAdded(displayId: Int) {}
@@ -124,7 +122,18 @@ object Room {
         }
     }
 
-    // ---------- entrada ----------
+
+    fun connect(address: String): Boolean {
+        val server = Api.normalize(address) ?: return false
+        if (server != Api.server) {
+            Api.token = ""
+            Api.server = server
+            me = null
+            entryError = ""
+            boot()
+        } else if (me == null) boot()
+        return true
+    }
 
     fun boot() {
         if (Api.server.isEmpty()) {
@@ -262,7 +271,6 @@ object Room {
         CallService.stop(app)
     }
 
-    // ---------- sincronização ----------
 
     private fun startLoop() {
         loop?.cancel()
@@ -365,7 +373,6 @@ object Room {
         }
     }
 
-    // ---------- WebRTC ----------
 
     private fun createPeer(userId: String): Peer? {
         peers[userId]?.let { return it }
@@ -507,7 +514,6 @@ object Room {
         }
     }
 
-    // ---------- controles ----------
 
     fun toggleMic() {
         if (forceMuted) return toast("O dono silenciou o seu microfone.")
@@ -519,6 +525,7 @@ object Room {
         micMuted = muted
         rtc.micTrack?.setEnabled(!muted)
         presence()
+        CallService.refresh(app)
     }
 
     private fun applyForceMute(on: Boolean) {
@@ -532,6 +539,7 @@ object Room {
         deafened = !deafened
         peers.keys.forEach { applyVolume(it) }
         tell("audio_muted", deafened)
+        CallService.refresh(app)
     }
 
     private fun presence() {
@@ -555,13 +563,12 @@ object Room {
     private fun applyVolume(userId: String) {
         val peer = peers[userId] ?: return
         if (peer.closed) return
-        val volume = if (deafened || mutedForMe[userId] == true) 0f else volumes[userId] ?: 1f
+        val volume = if (deafened || mutedForMe[userId] == true) 0f else (volumes[userId] ?: 1f).coerceAtMost(1f)
         voices[userId]?.forEach { track ->
             try { track.setVolume(volume.toDouble()) } catch (error: IllegalStateException) { }
         }
     }
 
-    // ---------- tela ----------
 
     fun captureSize(): Pair<Int, Int> {
         val metrics = android.util.DisplayMetrics()
@@ -572,7 +579,6 @@ object Room {
         return Pair((metrics.widthPixels * scale).toInt() / 2 * 2, (metrics.heightPixels * scale).toInt() / 2 * 2)
     }
 
-    /** Chamado pelo serviço, já em primeiro plano, depois que o usuário autorizou. */
     fun startCapture(permission: Intent) {
         if (!active || sharing) return
         try {
@@ -618,6 +624,7 @@ object Room {
         CallService.start(app)
         presence()
         tell("share_stopped")
+        CallService.refresh(app)
     }
 
     private fun setEncoding(peer: Peer, bitrate: Int, scale: Double = 1.0) {
@@ -644,7 +651,6 @@ object Room {
         launch { Api.post("/api/share-quality", JSONObject().put("to", userId).put("quality", quality)) }
     }
 
-    // ---------- chat ----------
 
     suspend fun fetchMessages() {
         val current = session
@@ -719,7 +725,6 @@ object Room {
         }
     }
 
-    // ---------- dono e perfil ----------
 
     fun admin(action: String, body: JSONObject, after: () -> Unit = {}) {
         launch {
@@ -752,7 +757,6 @@ object Room {
         }
     }
 
-    // ---------- aparelho ----------
 
     private fun beep(tone: Int) {
         if (deafened) return

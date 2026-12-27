@@ -31,7 +31,6 @@ object Api {
             prefs.edit().putString("device", it).apply()
         }
 
-    /** Aceita https em qualquer endereço e http só no próprio aparelho. */
     fun normalize(value: String): String? {
         var text = value.filterNot { it.isWhitespace() }.trimEnd('/')
         if (text.isEmpty()) return null

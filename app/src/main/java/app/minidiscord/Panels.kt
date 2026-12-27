@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +54,7 @@ fun PersonDialog(person: Person, close: () -> Unit) {
         text = {
             Column {
                 Text("Volume: ${(volume * 100).toInt()}%", color = Muted)
-                Slider(volume, { Room.setVolume(person.id, it) }, valueRange = 0f..2f)
+                Slider(volume, { Room.setVolume(person.id, it) }, valueRange = 0f..1f)
                 MenuItem(
                     if (muted) R.drawable.ic_volume else R.drawable.ic_headphones_off,
                     if (muted) "Voltar a ouvir" else "Silenciar para mim",
@@ -130,6 +131,11 @@ fun SettingsDialog(close: () -> Unit) {
         title = { Text("Ajustes") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                var focus by remember { mutableStateOf(Denoiser.enabled) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Redução de ruído", Modifier.weight(1f))
+                    Switch(focus, { on -> focus = on; Room.rtc.setDenoise(on) })
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Avatar(me.id, me.name, me.hasPhoto, 64.dp)
                     Spacer(Modifier.width(12.dp))
@@ -151,7 +157,7 @@ fun SettingsDialog(close: () -> Unit) {
     )
 }
 
-private data class Account(val id: String, val name: String, val banned: Boolean, val hasPhoto: Boolean)
+private data class Account(val id: String, val name: String, val banned: Boolean, val hasPhoto: Boolean, val created: Double, val bannedAt: Double)
 
 @Composable
 fun OwnerDialog(close: () -> Unit) {
@@ -168,7 +174,8 @@ fun OwnerDialog(close: () -> Unit) {
             val list = data.getJSONArray("accounts")
             accounts = (0 until list.length()).map {
                 val item = list.getJSONObject(it)
-                Account(item.getString("id"), item.getString("name"), !item.isNull("banned_at"), item.optBoolean("has_photo"))
+                Account(item.getString("id"), item.getString("name"), !item.isNull("banned_at"), item.optBoolean("has_photo"),
+                    item.optDouble("created_at", 0.0), item.optDouble("banned_at", 0.0))
             }
         } catch (error: java.io.IOException) {
             Room.toast(error.message ?: "Não foi possível abrir o painel.")
@@ -191,22 +198,8 @@ fun OwnerDialog(close: () -> Unit) {
                     Switch(effect, { on -> effect = on; Room.admin("effect", JSONObject().put("on", on), reload) })
                 }
                 Spacer(Modifier.height(12.dp))
-                Text("Contas", color = Muted)
-                if (accounts.isEmpty()) Text("Nenhuma outra conta.")
-                accounts.forEach { account ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(account.id, account.name, account.hasPhoto, 36.dp)
-                        Text("  ${account.name}", Modifier.weight(1f), maxLines = 1)
-                        IconButton({
-                            if (account.banned) Room.admin("unban", target(account.id), reload)
-                            else Room.admin("ban", target(account.id).put("block_new", false), reload)
-                        }) {
-                            if (account.banned) Glyph(R.drawable.ic_unmute_ban, "Desbanir", Green)
-                            else Glyph(R.drawable.ic_ban, "Banir", Red)
-                        }
-                        IconButton({ deleting = account }) { Glyph(R.drawable.ic_delete_user, "Excluir conta", Red) }
-                    }
-                }
+                Section("Contas registradas", R.drawable.ic_accounts, accounts, false, reload) { deleting = it }
+                Section("Banidos", R.drawable.ic_bans, accounts.filter { it.banned }, true, reload) { deleting = it }
             }
         },
         confirmButton = { TextButton(close) { Text("Fechar") } },
@@ -215,5 +208,43 @@ fun OwnerDialog(close: () -> Unit) {
         Confirm("Excluir ${account.name}?", "As mensagens da conta também são apagadas.", "Excluir", {
             Room.admin("delete", target(account.id), reload)
         }) { deleting = null }
+    }
+}
+
+private fun date(seconds: Double): String =
+    java.text.SimpleDateFormat("dd/MM/yy HH:mm", java.util.Locale("pt", "BR")).format(java.util.Date((seconds * 1000).toLong()))
+
+@Composable
+private fun Section(title: String, icon: Int, list: List<Account>, bans: Boolean, reload: () -> Unit, delete: (Account) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Glyph(icon, null, Ink)
+        Text("  $title (${list.size})", Modifier.weight(1f))
+        Text(if (open) "v" else ">", color = Muted)
+    }
+    if (!open) return
+    if (list.isEmpty()) Text("Ninguém por aqui.", color = Muted)
+    list.forEach { account ->
+        Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(account.id, account.name, account.hasPhoto, 36.dp)
+            Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                Text(account.name, maxLines = 1)
+                Text(
+                    if (bans) "Banido em ${date(account.bannedAt)}" else "Criada em ${date(account.created)}",
+                    color = Muted, fontSize = 11.sp,
+                )
+            }
+            IconButton({
+                if (account.banned) Room.admin("unban", target(account.id), reload)
+                else Room.admin("ban", target(account.id).put("block_new", false), reload)
+            }) {
+                if (account.banned) Glyph(R.drawable.ic_unmute_ban, "Desbanir", Green)
+                else Glyph(R.drawable.ic_ban, "Banir", Red)
+            }
+            if (!bans) IconButton({ delete(account) }) { Glyph(R.drawable.ic_delete_user, "Excluir conta", Red) }
+        }
     }
 }
