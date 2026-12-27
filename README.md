@@ -11,5 +11,20 @@ Na primeira abertura, cole o link `https` do servidor. No próprio celular do se
 ## Requisitos
 Android 8 ou mais novo. O som da transmissão exige Android 10 ou mais novo.
 
+## Versionamento
+
+O projeto começa a ser versionado na **1.0.1**, no formato `MAIOR.MENOR.CORREÇÃO`.
+
+| Parte | Quando muda |
+| --- | --- |
+| `x.x.1` (correção) | Correção ou adição pequena e básica, sem muitas mudanças nem quebra relevante de compatibilidade. |
+| `x.1.x` (menor) | Funcionalidade nova e maior, ou refatoração de blocos maiores. |
+| `1.x.x` (maior) | Refatoração parcial ou total, com quebra de compatibilidade em partes maiores do código. |
+
+### 1.0.1
+- Animação deslizante entre Entrar e Criar conta
+- Ícone de cadeado e botão de mostrar ou esconder a senha
+- Ajustes no efeito de vidro e nas cores da tela de entrada
+
 ## Licenças
 Veja `THIRD_PARTY_LICENSES.md`.

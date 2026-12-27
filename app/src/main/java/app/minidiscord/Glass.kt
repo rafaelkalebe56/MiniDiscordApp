@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 val Purple = Color(0xFF8B5CFF)
-private val Lilac = Color(0xFFB7A6EE)
 
 fun Modifier.glass(radius: Int, strong: Boolean = true): Modifier {
     val shape = RoundedCornerShape(radius.dp)
@@ -61,16 +60,35 @@ fun GlassButton(
 }
 
 @Composable
+fun ModeSwitch(register: Boolean, change: (Boolean) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(58.dp).glass(29, false).padding(4.dp)) {
+        val half = maxWidth / 2
+        val position by animateDpAsState(
+            if (register) half else 0.dp, spring(dampingRatio = 0.75f, stiffness = 300f), label = "mode",
+        )
+        Box(Modifier.offset(x = position).width(half).fillMaxHeight().glass(25))
+        Row(Modifier.fillMaxSize()) {
+            listOf("Entrar" to false, "Criar conta" to true).forEach { (label, value) ->
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(25.dp)).clickable { change(value) },
+                    contentAlignment = Alignment.Center,
+                ) { Text(label, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+    }
+}
+
+@Composable
 fun GlassField(value: String, onChange: (String) -> Unit, hint: String, icon: Int, secret: Boolean = false, uri: Boolean = false) {
     var visible by remember { mutableStateOf(false) }
     TextField(
         value, onChange, Modifier.fillMaxWidth().glass(16, false), singleLine = true,
-        placeholder = { Text(hint, color = Lilac) },
-        leadingIcon = { Glyph(icon, null, Lilac) },
+        placeholder = { Text(hint, color = Color.White) },
+        leadingIcon = { Glyph(icon, null, Color.White) },
         trailingIcon = if (secret) {
             {
                 IconButton({ visible = !visible }) {
-                    Glyph(if (visible) R.drawable.ic_eye else R.drawable.ic_eye_off, "Mostrar ou ocultar a senha", Lilac)
+                    Glyph(if (visible) R.drawable.ic_eye else R.drawable.ic_eye_off, "Mostrar ou ocultar a senha", Color.White)
                 }
             }
         } else null,

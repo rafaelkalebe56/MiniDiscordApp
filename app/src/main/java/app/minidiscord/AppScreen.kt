@@ -103,10 +103,7 @@ private fun EntryScreen(changeLink: () -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
     var register by rememberSaveable { mutableStateOf(false) }
     EntryFrame {
-        Row(Modifier.fillMaxWidth().glass(29, false)) {
-            GlassButton("Entrar", Modifier.weight(1f), strong = !register) { register = false }
-            GlassButton("Criar conta", Modifier.weight(1f), strong = register) { register = true }
-        }
+        ModeSwitch(register) { register = it }
         GlassField(name, { if (it.length <= 15) name = it }, "Nome", R.drawable.ic_user)
         GlassField(password, { password = it }, "Senha", R.drawable.ic_lock_room, secret = true)
         if (Room.ownerSetup || Room.entryError.contains("proprietário")) {
