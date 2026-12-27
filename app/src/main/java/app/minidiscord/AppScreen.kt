@@ -43,7 +43,7 @@ fun AppScreen() {
                 Screen.LEFT -> LeftScreen()
                 Screen.ROOM -> RoomScreen()
             }
-            Notice(Modifier.align(Alignment.TopCenter))
+            Toast(Modifier.align(Alignment.TopCenter))
             if (Room.arrival.isNotEmpty()) Arrival(Room.arrival)
             val me = Room.me
             if (me?.needsPassword == true) PasswordDialog()
@@ -52,7 +52,7 @@ fun AppScreen() {
 }
 
 @Composable
-private fun Notice(modifier: Modifier) {
+private fun Toast(modifier: Modifier) {
     val text = Room.notice
     if (text.isEmpty()) return
     LaunchedEffect(text) {
@@ -102,28 +102,21 @@ private fun EntryScreen(changeLink: () -> Unit) {
     var password by remember { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
     var register by rememberSaveable { mutableStateOf(false) }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Spacer(Modifier.height(24.dp))
-        Glyph(R.drawable.ic_chat, null, Ink, 44.dp)
-        Text("Mini Discord", fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Text(if (register) "Crie sua conta na sala." else "Entre na sala.", color = Muted)
-        OutlinedTextField(name, { if (it.length <= 15) name = it }, Modifier.fillMaxWidth(), label = { Text("Nome") }, singleLine = true)
-        PasswordField(password) { password = it }
+    EntryFrame {
+        Row(Modifier.fillMaxWidth().glass(29, false)) {
+            GlassButton("Entrar", Modifier.weight(1f), strong = !register) { register = false }
+            GlassButton("Criar conta", Modifier.weight(1f), strong = register) { register = true }
+        }
+        GlassField(name, { if (it.length <= 15) name = it }, "Nome", R.drawable.ic_user)
+        GlassField(password, { password = it }, "Senha", R.drawable.ic_lock_room, secret = true)
         if (Room.ownerSetup || Room.entryError.contains("proprietário")) {
-            OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(), label = { Text("Código do proprietário (Termux)") }, singleLine = true)
+            GlassField(code, { code = it }, "Código do proprietário (Termux)", R.drawable.ic_crown)
         }
-        if (Room.entryError.isNotEmpty()) Text(Room.entryError, color = Red)
-        GlassButton(
-            if (register) "Criar conta" else "Entrar", Color(0xFFA896FF),
-            enabled = name.isNotEmpty() && password.length >= 8,
-        ) { Room.authenticate(Api.server, name, password, register, code) }
-        TextButton({ register = !register }, Modifier.align(Alignment.CenterHorizontally)) {
-            Text(if (register) "Já tenho conta" else "Criar uma conta")
+        if (Room.entryError.isNotEmpty()) Notice(Room.entryError)
+        GlassButton(if (register) "Criar conta" else "Entrar", enabled = name.isNotEmpty() && password.length >= 8) {
+            Room.authenticate(Api.server, name, password, register, code)
         }
-        TextButton(changeLink, Modifier.align(Alignment.CenterHorizontally)) { Text("Trocar link", color = Muted) }
+        GlassButton("Trocar link", strong = false, icon = R.drawable.ic_link, onClick = changeLink)
     }
 }
 
@@ -139,7 +132,7 @@ private fun LeftScreen() {
         Text(me.name, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         Text("Você está fora da sala.", color = Muted)
         Spacer(Modifier.height(24.dp))
-        GlassButton("Entrar na chamada", Green) { Room.enter() }
+        GlassButton("Entrar na chamada") { Room.enter() }
         TextButton({ Room.logout() }) { Text("Sair da conta", color = Red) }
     }
 }
