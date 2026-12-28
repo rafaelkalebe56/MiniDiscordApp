@@ -60,6 +60,14 @@ fun GlassButton(
 }
 
 @Composable
+fun GlassPill(label: String, strong: Boolean = true, onClick: () -> Unit) {
+    Box(
+        Modifier.height(36.dp).glass(18, strong).clickable(onClick = onClick).padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+}
+
+@Composable
 fun ModeSwitch(register: Boolean, change: (Boolean) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth().height(58.dp).glass(29, false).padding(4.dp)) {
         val half = maxWidth / 2

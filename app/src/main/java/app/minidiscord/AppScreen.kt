@@ -1,5 +1,6 @@
 package app.minidiscord
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.CircleShape
 import android.app.Activity
 import android.media.projection.MediaProjectionManager
@@ -233,7 +234,7 @@ private fun RoomScreen() {
 private fun PersonCard(person: Person, myId: String, modifier: Modifier, open: () -> Unit) {
     Column(
         modifier.clip(CardShape).background(Surface1)
-            .clickable(enabled = person.id != myId, onClick = open).padding(vertical = 20.dp, horizontal = 8.dp),
+            .combinedClickable(enabled = person.id != myId, onClick = open, onLongClick = open).padding(vertical = 20.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Avatar(person.id, person.name, person.hasPhoto, 80.dp, Room.speaking[person.id] == true)
@@ -244,9 +245,12 @@ private fun PersonCard(person: Person, myId: String, modifier: Modifier, open: (
                 Spacer(Modifier.width(4.dp))
             }
             Text(person.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (person.micMuted) {
+            if (person.forceMuted) {
                 Spacer(Modifier.width(4.dp))
-                Glyph(R.drawable.ic_mic_off, "Microfone desligado", Red, 16.dp)
+                Glyph(R.drawable.ic_mic_block, "Silenciado para todos", Red, 18.dp)
+            } else if (person.micMuted) {
+                Spacer(Modifier.width(4.dp))
+                Glyph(R.drawable.ic_mic_off, "Microfone desligado", Muted, 16.dp)
             }
         }
         val status = when {

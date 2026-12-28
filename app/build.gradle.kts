@@ -14,7 +14,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 1
-        versionName = "1.1.2"
+        versionName = "1.1.3"
     }
     signingConfigs {
         if (keystore != null) create("release") {

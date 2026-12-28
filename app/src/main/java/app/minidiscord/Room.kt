@@ -548,11 +548,6 @@ object Room {
         rtc.micTrack?.setEnabled(!micMuted || ScreenAudio.active)
     }
 
-    fun muteAll(on: Boolean) = launch {
-        people.filter { !it.owner }.forEach { Api.post("/api/admin/mute", JSONObject().put("user_id", it.id).put("on", on)) }
-        toast(if (on) "Todos foram silenciados." else "Microfones liberados.")
-    }
-
     private fun applyForceMute(on: Boolean) {
         if (on == forceMuted) return
         forceMuted = on

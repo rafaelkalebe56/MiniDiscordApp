@@ -21,6 +21,10 @@ O projeto começa a ser versionado na **1.0.1**, no formato `MAIOR.MENOR.CORREÇ
 | `x.1.x` (menor) | Funcionalidade nova e maior, ou refatoração de blocos maiores. |
 | `1.x.x` (maior) | Refatoração parcial ou total, com quebra de compatibilidade em partes maiores do código. |
 
+### 1.1.3
+- Silenciar para todos pelo card do membro, com ícone de microfone bloqueado
+- Pílulas menores em Ajustes e Salvar nome só quando o nome muda
+
 ### 1.1.2
 - Corrige a conexão pelo endereço local e pelo link, e mostra o motivo quando falha
 

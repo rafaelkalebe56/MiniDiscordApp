@@ -62,7 +62,7 @@ fun PersonDialog(person: Person, close: () -> Unit) {
                 if (Room.me?.owner == true && !person.owner) {
                     MenuItem(
                         if (person.forceMuted) R.drawable.ic_unmute_all else R.drawable.ic_mute_all,
-                        if (person.forceMuted) "Liberar microfone" else "Silenciar para todos", Red,
+                        if (person.forceMuted) "Liberar microfone para todos" else "Silenciar para todos", Red,
                     ) { Room.admin("mute", target(person.id).put("on", !person.forceMuted)) }
                     MenuItem(R.drawable.ic_kick, "Tirar da chamada", Red) { ask = "kick" }
                     MenuItem(R.drawable.ic_ban, "Banir", Red) { ask = "ban" }
@@ -134,17 +134,15 @@ fun SettingsDialog(close: () -> Unit) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(me.id, me.name, me.hasPhoto, 64.dp)
-            Spacer(Modifier.width(12.dp))
-            Column {
-                GlassButton("Trocar foto", Modifier.width(190.dp)) { pick.launch("image/*") }
-                if (me.hasPhoto) {
-                    Spacer(Modifier.height(8.dp))
-                    GlassButton("Remover foto", Modifier.width(190.dp), strong = false) { Room.setPhoto(null) }
-                }
+            Spacer(Modifier.width(14.dp))
+            GlassPill("Trocar foto") { pick.launch("image/*") }
+            if (me.hasPhoto) {
+                Spacer(Modifier.width(8.dp))
+                GlassPill("Remover foto", strong = false) { Room.setPhoto(null) }
             }
         }
         OutlinedTextField(name, { if (it.length <= 15) name = it }, label = { Text("Nome") }, singleLine = true)
-        TextButton({ Room.rename(name) }, enabled = name.isNotEmpty() && name != me.name) { Text("Salvar nome") }
+        if (name.isNotBlank() && name != me.name) GlassPill("Salvar nome") { Room.rename(name) }
         GlassButton("Sair da conta", icon = R.drawable.ic_leave) {
             close()
             Room.logout()
@@ -189,8 +187,6 @@ fun OwnerDialog(close: () -> Unit) {
             Switch(effect, { on -> effect = on; Room.admin("effect", JSONObject().put("on", on), reload) })
         }
         Spacer(Modifier.height(12.dp))
-        GlassButton("Silenciar todos", icon = R.drawable.ic_mute_all) { Room.muteAll(true) }
-        GlassButton("Liberar todos", strong = false, icon = R.drawable.ic_unmute_all) { Room.muteAll(false) }
         Section("Contas registradas", R.drawable.ic_accounts, accounts, false, reload) { deleting = it }
         Section("Banidos", R.drawable.ic_bans, accounts.filter { it.banned }, true, reload) { deleting = it }
     }
