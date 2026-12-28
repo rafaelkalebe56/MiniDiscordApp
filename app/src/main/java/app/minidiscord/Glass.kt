@@ -154,12 +154,18 @@ fun EntryFrame(content: @Composable ColumnScope.() -> Unit) {
 fun LinkScreen(done: () -> Unit) {
     var server by remember { mutableStateOf(Api.server) }
     var error by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
     val context = LocalContext.current
     EntryFrame {
         GlassField(server, { server = it; error = "" }, "Link da sala", R.drawable.ic_link, uri = true)
         if (error.isNotEmpty()) Notice(error)
-        GlassButton("Entrar", enabled = server.isNotBlank()) {
-            if (Room.connect(server)) done() else error = "Use um link https ou http://127.0.0.1:8080."
+        GlassButton(if (busy) "Conectando..." else "Entrar", enabled = server.isNotBlank() && !busy) {
+            busy = true
+            error = ""
+            Room.connect(server) { problem ->
+                busy = false
+                if (problem == null) done() else error = problem
+            }
         }
         GlassButton("Sair", strong = false) { (context as? android.app.Activity)?.finishAndRemoveTask() }
     }

@@ -123,35 +123,44 @@ object Room {
     }
 
 
-    fun connect(address: String): Boolean {
-        val server = Api.normalize(address) ?: return false
+    private var bootJob: Job? = null
+
+    fun connect(address: String, done: (String?) -> Unit) {
+        val server = Api.normalize(address)
+            ?: return done("Endereço inválido. Use o link https:// ou http://127.0.0.1:8080.")
         if (server != Api.server) {
             Api.token = ""
             Api.server = server
             me = null
-            entryError = ""
-            boot()
-        } else if (me == null) boot()
-        return true
+        }
+        entryError = ""
+        if (me != null) done(null) else boot(done)
     }
 
-    fun boot() {
+    fun boot(done: (String?) -> Unit = {}) {
+        bootJob?.cancel()
         if (Api.server.isEmpty()) {
             screen = Screen.ENTRY
             return
         }
         screen = Screen.LOADING
-        scope.launch {
+        bootJob = scope.launch {
             try {
                 ownerSetup = Api.get("/api/status").optBoolean("owner_setup_needed")
                 if (Api.token.isNotEmpty()) {
                     me = Api.get("/api/me").toMe()
                     screen = Screen.LEFT
                 } else screen = Screen.ENTRY
+                entryError = ""
+                done(null)
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 if (error is ApiError && error.status == 401) Api.token = ""
                 entryError = error.message ?: "Não foi possível falar com o servidor."
                 screen = Screen.ENTRY
+                val reached = error is ApiError && error.status in 400..499 && error.status != 404
+                done(if (reached) null else "Não consegui falar com ${Api.server}\n${error.message}")
             }
         }
     }

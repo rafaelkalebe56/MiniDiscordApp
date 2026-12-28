@@ -21,6 +21,9 @@ O projeto começa a ser versionado na **1.0.1**, no formato `MAIOR.MENOR.CORREÇ
 | `x.1.x` (menor) | Funcionalidade nova e maior, ou refatoração de blocos maiores. |
 | `1.x.x` (maior) | Refatoração parcial ou total, com quebra de compatibilidade em partes maiores do código. |
 
+### 1.1.2
+- Corrige a conexão pelo endereço local e pelo link, e mostra o motivo quando falha
+
 ### 1.1.1
 - Correções na transmissão de tela: ampliar, enquadramento, fluidez e som do celular (Android 10+)
 - Notificação da chamada no estilo de ligação, selo de mensagens novas e silenciar todos

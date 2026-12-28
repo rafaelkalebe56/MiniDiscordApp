@@ -32,14 +32,20 @@ object Api {
         }
 
     fun normalize(value: String): String? {
-        var text = value.filterNot { it.isWhitespace() }.trimEnd('/')
+        var text = value.filter { it.code in 33..126 }.replace(',', '.').trimEnd('/', '.')
         if (text.isEmpty()) return null
-        if (!text.contains("://")) text = "https://$text"
+        if (!text.contains("://")) {
+            val local = text.startsWith("127.0.0.1") || text.startsWith("localhost", ignoreCase = true)
+            text = (if (local) "http://" else "https://") + text
+        }
         val url = try { URL(text) } catch (error: Exception) { return null }
-        val local = url.host == "127.0.0.1" || url.host == "localhost"
-        if (url.protocol != "https" && !(url.protocol == "http" && local)) return null
+        val host = url.host.lowercase()
+        if (host.isEmpty()) return null
+        val protocol = url.protocol.lowercase()
+        val local = host == "127.0.0.1" || host == "localhost"
+        if (protocol != "https" && !(protocol == "http" && local)) return null
         val port = if (url.port == -1) "" else ":${url.port}"
-        return "${url.protocol}://${url.host}$port"
+        return "$protocol://$host$port"
     }
 
     private fun open(path: String, method: String, body: ByteArray?, type: String?, headers: Map<String, String>): ByteArray {
