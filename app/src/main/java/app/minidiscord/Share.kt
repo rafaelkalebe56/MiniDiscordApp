@@ -1,5 +1,7 @@
 package app.minidiscord
 
+import android.os.Handler
+import android.os.Looper
 import android.app.Activity
 import android.view.WindowManager
 import androidx.compose.foundation.background
@@ -37,11 +39,11 @@ private fun Video(track: VideoTrack, modifier: Modifier, onRatio: (Float) -> Uni
                         override fun onFrameResolutionChanged(width: Int, height: Int, rotation: Int) {
                             if (width <= 0 || height <= 0) return
                             val ratio = if (rotation % 180 == 0) width.toFloat() / height else height.toFloat() / width
-                            view.post { onRatio(ratio) }
+                            Handler(Looper.getMainLooper()).post { onRatio(ratio) }
                         }
                     })
                     setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT)
-                    setEnableHardwareScaler(true)
+                    setEnableHardwareScaler(false)
                     runCatching { track.addSink(this) }
                 }
             },
@@ -64,7 +66,7 @@ fun ShareTile(person: Person, track: VideoTrack, open: () -> Unit) {
             Video(track, size) { ratio = it }
             Box(Modifier.fillMaxSize().clickable(onClick = open))
         }
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Tela de ${person.name}", Modifier.weight(1f))
             Glyph(R.drawable.ic_expand, "Ampliar", Muted, 18.dp)
         }

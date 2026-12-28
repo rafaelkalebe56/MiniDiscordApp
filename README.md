@@ -21,6 +21,11 @@ O projeto começa a ser versionado na **1.0.1**, no formato `MAIOR.MENOR.CORREÇ
 | `x.1.x` (menor) | Funcionalidade nova e maior, ou refatoração de blocos maiores. |
 | `1.x.x` (maior) | Refatoração parcial ou total, com quebra de compatibilidade em partes maiores do código. |
 
+### 1.1.1
+- Correções na transmissão de tela: ampliar, enquadramento, fluidez e som do celular (Android 10+)
+- Notificação da chamada no estilo de ligação, selo de mensagens novas e silenciar todos
+- Ajustes visuais em Ajustes, no player de áudio e no ícone de responder
+
 ### 1.1.0
 - Ajustes e Dono no topo, barra de tarefas em vidro e telas com botão de voltar
 - Animação e som de entrada do dono e sons da chamada iguais aos do site

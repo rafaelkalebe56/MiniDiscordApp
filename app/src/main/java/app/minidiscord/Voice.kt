@@ -163,7 +163,7 @@ object Voice {
     private fun finish() {
         capturing = false
         recording = false
-        Room.rtc.micTrack?.setEnabled(!Room.micMuted)
+        Room.syncMic()
         Room.typing(false, false)
     }
 

@@ -529,10 +529,19 @@ object Room {
 
     private fun setMic(muted: Boolean) {
         micMuted = muted
-        rtc.micTrack?.setEnabled(!muted)
+        syncMic()
         Sounds.event("mic", muted)
         presence()
         CallService.refresh(app)
+    }
+
+    fun syncMic() {
+        rtc.micTrack?.setEnabled(!micMuted || ScreenAudio.active)
+    }
+
+    fun muteAll(on: Boolean) = launch {
+        people.filter { !it.owner }.forEach { Api.post("/api/admin/mute", JSONObject().put("user_id", it.id).put("on", on)) }
+        toast(if (on) "Todos foram silenciados." else "Microfones liberados.")
     }
 
     private fun applyForceMute(on: Boolean) {
@@ -583,7 +592,7 @@ object Room {
         @Suppress("DEPRECATION")
         (app.getSystemService(android.content.Context.WINDOW_SERVICE) as android.view.WindowManager)
             .defaultDisplay.getRealMetrics(metrics)
-        val scale = minOf(1f, 1600f / maxOf(metrics.widthPixels, metrics.heightPixels))
+        val scale = minOf(1f, 1280f / maxOf(metrics.widthPixels, metrics.heightPixels))
         return Pair((metrics.widthPixels * scale).toInt() / 2 * 2, (metrics.heightPixels * scale).toInt() / 2 * 2)
     }
 
@@ -596,8 +605,9 @@ object Room {
             sharing = true
             peers.values.filter { !it.closed }.forEach {
                 it.screenSender = it.connection.addTrack(track, listOf("screen"))
-                setEncoding(it, 2_500_000)
+                setEncoding(it, 6_000_000)
             }
+            syncMic()
             presence()
             tell("share_started")
         } catch (error: Exception) {
@@ -624,6 +634,7 @@ object Room {
             peer.screenSender = null
         }
         rtc.stopScreen()
+        syncMic()
     }
 
     fun stopShare() {
@@ -643,6 +654,7 @@ object Room {
             it.scaleResolutionDownBy = scale
             it.maxFramerate = 30
         }
+        parameters.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
         sender.setParameters(parameters)
     }
 
@@ -650,8 +662,8 @@ object Room {
         val peer = peers[userId] ?: return
         when (quality) {
             "low" -> setEncoding(peer, 600_000, 1.8)
-            "high" -> setEncoding(peer, 4_000_000)
-            else -> setEncoding(peer, 2_500_000)
+            "high" -> setEncoding(peer, 8_000_000)
+            else -> setEncoding(peer, 6_000_000)
         }
     }
 

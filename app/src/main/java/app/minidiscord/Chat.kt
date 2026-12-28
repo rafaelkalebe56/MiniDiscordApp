@@ -127,7 +127,7 @@ private fun MessageRow(message: Message, open: () -> Unit) {
             if (message.kind == "audio") {
                 val playing = Voice.playing == message.id
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ Voice.toggle(message.id) }) {
+                    IconButton({ Voice.toggle(message.id) }, Modifier.offset(y = (-7).dp)) {
                         Glyph(if (playing) R.drawable.ic_pause else R.drawable.ic_play, if (playing) "Parar" else "Ouvir")
                     }
                     Column(Modifier.weight(1f)) {

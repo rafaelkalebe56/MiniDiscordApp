@@ -78,7 +78,7 @@ class CallService : Service() {
                 .addAction(action(1, STOP_SHARE, "Parar transmissão"))
                 .build())
         } else manager.cancel(2)
-        return Notification.Builder(this, "call")
+        val builder = Notification.Builder(this, "call")
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(if (sharing) "Transmitindo a tela" else "Você está na chamada")
             .setContentIntent(open)
@@ -87,7 +87,12 @@ class CallService : Service() {
             .setOnlyAlertOnce(true)
             .addAction(action(3, MIC, if (Room.micMuted) "Ligar mic" else "Silenciar"))
             .addAction(action(4, AUDIO, if (Room.deafened) "Ligar som" else "Mutar som"))
-            .addAction(action(5, LEAVE, "Sair"))
+        if (Build.VERSION.SDK_INT >= 31) {
+            val leave = PendingIntent.getService(this, 5, Intent(this, CallService::class.java).setAction(LEAVE), PendingIntent.FLAG_IMMUTABLE)
+            val caller = android.app.Person.Builder().setName("Mini Discord").setImportant(true).build()
+            builder.setStyle(Notification.CallStyle.forOngoingCall(caller, leave)).setCategory(Notification.CATEGORY_CALL)
+        } else builder.addAction(action(5, LEAVE, "Sair"))
+        return builder
     }
 
     private fun update() {

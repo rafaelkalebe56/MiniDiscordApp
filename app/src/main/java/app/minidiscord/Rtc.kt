@@ -53,8 +53,9 @@ class Rtc(private val context: Context) {
             .setUseHardwareNoiseSuppressor(!Denoiser.available)
             .setSampleRate(48000)
             .setAudioRecordDataCallback { format, channels, rate, buffer ->
-                if (Denoiser.enabled && format == AudioFormat.ENCODING_PCM_16BIT && channels == 1 && rate == 48000) {
-                    denoiser.process(buffer, buffer.capacity())
+                if (format == AudioFormat.ENCODING_PCM_16BIT && channels == 1 && rate == 48000) {
+                    if (Denoiser.enabled) denoiser.process(buffer, buffer.capacity())
+                    if (ScreenAudio.active) ScreenAudio.mix(buffer, Room.micMuted)
                 }
             }
             .createAudioDeviceModule()
@@ -98,20 +99,28 @@ class Rtc(private val context: Context) {
             override fun onStop() = stopped()
         })
         val textures = SurfaceTextureHelper.create("screen", egl.eglBaseContext)
-        val source = factory.createVideoSource(true)
+        val source = factory.createVideoSource(false)
         screen.initialize(textures, context, source.capturerObserver)
         capturer = screen
         helper = textures
         videoSource = source
         screen.startCapture(width, height, 30)
+        projectionOf(screen)?.let { ScreenAudio.start(it) }
         return factory.createVideoTrack("screen", source).also { screenTrack = it }
     }
+
+    private fun projectionOf(screen: ScreenCapturerAndroid): MediaProjection? = runCatching {
+        val field = screen.javaClass.declaredFields.first { it.type == MediaProjection::class.java }
+        field.isAccessible = true
+        field.get(screen) as? MediaProjection
+    }.getOrNull()
 
     fun resizeScreen(width: Int, height: Int) {
         capturer?.changeCaptureFormat(width, height, 30)
     }
 
     fun stopScreen() {
+        ScreenAudio.stop()
         val screen = capturer ?: return
         capturer = null
         try { screen.stopCapture() } catch (error: Exception) { }

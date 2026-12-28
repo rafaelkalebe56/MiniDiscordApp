@@ -136,14 +136,16 @@ fun SettingsDialog(close: () -> Unit) {
             Avatar(me.id, me.name, me.hasPhoto, 64.dp)
             Spacer(Modifier.width(12.dp))
             Column {
-                TextButton({ pick.launch("image/*") }) { Text("Trocar foto") }
-                if (me.hasPhoto) TextButton({ Room.setPhoto(null) }) { Text("Remover foto", color = Red) }
+                GlassButton("Trocar foto", Modifier.width(190.dp)) { pick.launch("image/*") }
+                if (me.hasPhoto) {
+                    Spacer(Modifier.height(8.dp))
+                    GlassButton("Remover foto", Modifier.width(190.dp), strong = false) { Room.setPhoto(null) }
+                }
             }
         }
         OutlinedTextField(name, { if (it.length <= 15) name = it }, label = { Text("Nome") }, singleLine = true)
         TextButton({ Room.rename(name) }, enabled = name.isNotEmpty() && name != me.name) { Text("Salvar nome") }
-        Text(Api.server, color = Muted, fontSize = 12.sp)
-        MenuItem(R.drawable.ic_leave, "Sair da conta (ou trocar de sala)", Red) {
+        GlassButton("Sair da conta", icon = R.drawable.ic_leave) {
             close()
             Room.logout()
         }
@@ -187,6 +189,8 @@ fun OwnerDialog(close: () -> Unit) {
             Switch(effect, { on -> effect = on; Room.admin("effect", JSONObject().put("on", on), reload) })
         }
         Spacer(Modifier.height(12.dp))
+        GlassButton("Silenciar todos", icon = R.drawable.ic_mute_all) { Room.muteAll(true) }
+        GlassButton("Liberar todos", strong = false, icon = R.drawable.ic_unmute_all) { Room.muteAll(false) }
         Section("Contas registradas", R.drawable.ic_accounts, accounts, false, reload) { deleting = it }
         Section("Banidos", R.drawable.ic_bans, accounts.filter { it.banned }, true, reload) { deleting = it }
     }

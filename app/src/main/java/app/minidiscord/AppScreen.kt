@@ -1,5 +1,6 @@
 package app.minidiscord
 
+import androidx.compose.foundation.shape.CircleShape
 import android.app.Activity
 import android.media.projection.MediaProjectionManager
 import androidx.activity.compose.BackHandler
@@ -267,7 +268,7 @@ private fun Dock(onShare: () -> Unit) {
         val audio = if (Room.deafened) Red else Green
         DockButton(if (Room.deafened) R.drawable.ic_headphones_off else R.drawable.ic_headphones, "Áudio", audio) { Room.toggleDeafen() }
         DockButton(R.drawable.ic_monitor, "Tela", if (Room.sharing) Green else Ink, onClick = onShare)
-        DockButton(R.drawable.ic_chat, if (Room.unread > 0) "Chat (${Room.unread})" else "Chat", if (Room.unread > 0) Gold else Ink) {
+        DockButton(R.drawable.ic_chat, "Chat", Ink, Room.unread) {
             Room.unread = 0
             Room.chatOpen = true
         }
@@ -276,12 +277,19 @@ private fun Dock(onShare: () -> Unit) {
 }
 
 @Composable
-private fun RowScope.DockButton(icon: Int, label: String, tint: Color, onClick: () -> Unit) {
+private fun RowScope.DockButton(icon: Int, label: String, tint: Color, badge: Int = 0, onClick: () -> Unit) {
     Column(
         Modifier.weight(1f).clip(CardShape).clickable(onClick = onClick).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Glyph(icon, label, tint)
+        Box {
+            Glyph(icon, label, tint)
+            if (badge > 0) Text(
+                if (badge > 9) "+9" else "$badge",
+                Modifier.align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp).background(Red, CircleShape).padding(horizontal = 4.dp),
+                color = Color.White, fontSize = 9.sp, lineHeight = 13.sp,
+            )
+        }
         Text(label, color = Muted, fontSize = 10.sp, maxLines = 1)
     }
 }
