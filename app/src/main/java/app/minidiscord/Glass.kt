@@ -47,7 +47,7 @@ fun GlassButton(
     strong: Boolean = true, icon: Int? = null, onClick: () -> Unit,
 ) {
     Row(
-        modifier.fillMaxWidth().height(58.dp).alpha(if (enabled) 1f else 0.5f).glass(29, strong)
+        modifier.pressScale().fillMaxWidth().height(58.dp).alpha(if (enabled) 1f else 0.5f).glass(29, strong)
             .clickable(enabled = enabled, onClick = onClick),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {

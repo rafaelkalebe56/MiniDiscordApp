@@ -21,6 +21,14 @@ O projeto começa a ser versionado na **1.0.1**, no formato `MAIOR.MENOR.CORREÇ
 | `x.1.x` (menor) | Funcionalidade nova e maior, ou refatoração de blocos maiores. |
 | `1.x.x` (maior) | Refatoração parcial ou total, com quebra de compatibilidade em partes maiores do código. |
 
+### 1.2.0
+- Janelinha flutuante para assistir fora do app
+- Ícone de olho com quem está assistindo
+- Volume salvo por pessoa, tela sempre ligada em chamada e reconexão automática
+- Tela cheia deitada
+- Separadores por data e botão para voltar às mensagens novas
+- Animações mais suaves
+
 ### 1.1.3
 - Silenciar para todos pelo card do membro, com ícone de microfone bloqueado
 - Pílulas menores em Ajustes e Salvar nome só quando o nome muda

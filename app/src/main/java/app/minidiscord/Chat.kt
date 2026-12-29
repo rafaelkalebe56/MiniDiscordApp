@@ -1,5 +1,8 @@
 package app.minidiscord
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.lazy.itemsIndexed
 import kotlin.math.sin
 import kotlin.math.abs
 import androidx.compose.ui.input.pointer.pointerInput
@@ -39,9 +42,12 @@ fun ChatScreen() {
     var menu by remember { mutableStateOf<Message?>(null) }
     val list = rememberLazyListState()
     val newest = Room.messages.lastOrNull()?.id
+    val scope = rememberCoroutineScope()
+    val away by remember { derivedStateOf { list.firstVisibleItemIndex > 2 } }
     LaunchedEffect(newest) {
         Room.unread = 0
-        list.scrollToItem(0)
+        val mine = Room.messages.lastOrNull()?.senderId == Room.me?.id
+        if (mine || list.firstVisibleItemIndex <= 2) list.animateScrollToItem(0)
     }
     LaunchedEffect(text) {
         if (text.isEmpty()) Room.typing(false) else {
@@ -52,7 +58,7 @@ fun ChatScreen() {
     }
     BackHandler { Room.chatOpen = false }
     Surface(Modifier.fillMaxSize(), color = Background) {}
-    Column(Modifier.fillMaxSize().background(Background).clickable(enabled = false) {}.imePadding()) {
+    Column(Modifier.fillMaxSize().entrance().background(Background).clickable(enabled = false) {}.imePadding()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundButton(R.drawable.ic_back, "Voltar") { Room.chatOpen = false }
             Spacer(Modifier.width(14.dp))
@@ -62,13 +68,25 @@ fun ChatScreen() {
             Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), state = list, reverseLayout = true,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            items(Room.messages.asReversed(), key = { it.id }) { message ->
-                MessageRow(message) { menu = message }
+            val ordered = Room.messages.asReversed()
+            itemsIndexed(ordered, key = { _, message -> message.id }) { index, message ->
+                val group = dayGroup(message.createdAt)
+                Column(Modifier.animateItem(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (ordered.getOrNull(index + 1)?.let { dayGroup(it.createdAt) } != group) {
+                        Text(group, Modifier.fillMaxWidth(), color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                    }
+                    MessageRow(message) { menu = message }
+                }
             }
             item {
                 if (Room.messages.size >= 100) {
                     TextButton({ Room.loadOlder() }, Modifier.fillMaxWidth()) { Text("Carregar antigas") }
                 }
+            }
+        }
+        if (away) {
+            GlassButton("Você está vendo mensagens antigas", Modifier.padding(horizontal = 24.dp, vertical = 4.dp), icon = R.drawable.ic_down) {
+                scope.launch { list.animateScrollToItem(0) }
             }
         }
         val typing = Room.people.filter { (it.typing || it.recording) && it.id != Room.me?.id }

@@ -21,7 +21,7 @@ data class Me(val id: String, val name: String, val owner: Boolean, val hasPhoto
 
 data class Person(
     val id: String, val name: String, val owner: Boolean, val forceMuted: Boolean, val hasPhoto: Boolean,
-    val micMuted: Boolean, val sharing: Boolean, val typing: Boolean, val recording: Boolean,
+    val micMuted: Boolean, val sharing: Boolean, val typing: Boolean, val recording: Boolean, val watching: String = "",
 )
 
 data class Reply(val id: String, val author: String, val preview: String)
@@ -39,7 +39,7 @@ fun JSONObject.toMe() = Me(
 
 private fun JSONObject.toPerson() = Person(
     getString("id"), getString("name"), optBoolean("owner"), optBoolean("force_muted"), optBoolean("has_photo"),
-    optBoolean("mic_muted"), optBoolean("sharing"), optBoolean("typing"), optBoolean("recording")
+    optBoolean("mic_muted"), optBoolean("sharing"), optBoolean("typing"), optBoolean("recording"), optString("watching"),
 )
 
 private fun JSONObject.toMessage() = Message(
@@ -64,6 +64,9 @@ object Room {
     var me by mutableStateOf<Me?>(null)
     var people by mutableStateOf(listOf<Person>())
     var online by mutableStateOf(true)
+    var watching by mutableStateOf("")
+    var pip by mutableStateOf(false)
+    @Volatile var needRejoin = false
     var micMuted by mutableStateOf(false)
     var deafened by mutableStateOf(false)
     var forceMuted by mutableStateOf(false)
@@ -91,9 +94,17 @@ object Room {
     private var failures = 0
     private var active = false
 
+    private val volumePrefs get() = app.getSharedPreferences("volumes", android.content.Context.MODE_PRIVATE)
+
+    fun watch(userId: String) = launch {
+        Api.post("/api/watch", JSONObject().put("user_id", userId))
+    }
+
     fun init(application: Application) {
         if (::app.isInitialized) return
         app = application
+        volumePrefs.all.forEach { (id, value) -> if (value is Float) volumes[id] = value }
+        watchNetwork(application)
         Api.init(application)
         rtc = Rtc(application)
         application.getSystemService(DisplayManager::class.java).registerDisplayListener(
@@ -273,6 +284,7 @@ object Room {
         people = emptyList()
         speaking.clear()
         chatOpen = false
+        watching = ""
         replyTo = null
         arrival = ""
         Sounds.stopPortal()
@@ -305,8 +317,15 @@ object Room {
         try {
             val data = Api.get("/api/sync?events=$eventCursor&signals=$signalCursor")
             if (current != session) return
+            val back = !online || needRejoin
             failures = 0
             online = true
+            needRejoin = false
+            if (back) {
+                rejoin()
+                if (watching.isNotEmpty()) watch(watching)
+                return
+            }
             eventCursor = data.optLong("event_cursor", eventCursor)
             signalCursor = data.optLong("signal_cursor", signalCursor)
             applyForceMute(data.optBoolean("force_mute"))
@@ -573,6 +592,7 @@ object Room {
 
     fun setVolume(userId: String, value: Float) {
         volumes[userId] = value
+        volumePrefs.edit().putFloat(userId, value).apply()
         applyVolume(userId)
     }
 

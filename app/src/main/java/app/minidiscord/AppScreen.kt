@@ -1,5 +1,6 @@
 package app.minidiscord
 
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.CircleShape
 import android.app.Activity
@@ -128,7 +129,6 @@ private fun LeftScreen() {
 @Composable
 private fun RoomScreen() {
     val context = LocalContext.current
-    var focus by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf("") }
     var settings by rememberSaveable { mutableStateOf(false) }
     var owner by rememberSaveable { mutableStateOf(false) }
@@ -138,18 +138,32 @@ private fun RoomScreen() {
         if (result.resultCode == Activity.RESULT_OK && data != null) CallService.share(context, data)
     }
     val shares = Room.people.filter { it.sharing && Room.videos[it.id] != null }
-    val focused = shares.firstOrNull { it.id == focus }
+    val focused = shares.firstOrNull { it.id == Room.watching }
 
     BackHandler {
         when {
-            focus.isNotEmpty() -> focus = ""
+            Room.watching.isNotEmpty() -> Room.watching = ""
             Room.chatOpen -> Room.chatOpen = false
             else -> (context as? Activity)?.moveTaskToBack(true)
         }
     }
 
+    val view = LocalView.current
+    val keepOn = Room.people.size > 1 || shares.isNotEmpty()
+    DisposableEffect(keepOn) {
+        view.keepScreenOn = keepOn
+        onDispose { view.keepScreenOn = false }
+    }
+    LaunchedEffect(focused?.id) { Room.watch(focused?.id.orEmpty()) }
+    if (Room.pip) {
+        val target = focused ?: shares.firstOrNull()
+        if (target != null) {
+            PipVideo(Room.videos.getValue(target.id))
+            return
+        }
+    }
     if (focused != null) {
-        ShareViewer(focused, Room.videos.getValue(focused.id)) { focus = "" }
+        ShareViewer(focused, Room.videos.getValue(focused.id)) { Room.watching = "" }
         return
     }
 
@@ -169,7 +183,10 @@ private fun RoomScreen() {
             RoundButton(R.drawable.ic_sliders, "Ajustes") { settings = true }
         }
 
+        var viewers by remember { mutableStateOf(false) }
+        if (viewers) ViewersDialog(Room.people.filter { it.watching == me.id && it.id != me.id }) { viewers = false }
         if (Room.sharing) {
+            GlassButton("${Room.people.count { it.watching == me.id && it.id != me.id }} assistindo", Modifier.padding(horizontal = 16.dp), icon = R.drawable.ic_eye_on) { viewers = true }
             Row(
                 Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(CardShape).background(Surface1).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -203,7 +220,7 @@ private fun RoomScreen() {
         } else {
             LazyColumn(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(shares, key = { it.id }) { person ->
-                    ShareTile(person, Room.videos.getValue(person.id)) { focus = person.id }
+                    ShareTile(person, Room.videos.getValue(person.id)) { Room.watching = person.id }
                 }
             }
             LazyRow(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

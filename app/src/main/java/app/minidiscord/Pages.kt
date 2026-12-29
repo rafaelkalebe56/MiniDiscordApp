@@ -18,7 +18,7 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun RoundButton(icon: Int, label: String, tint: Color = Ink, onClick: () -> Unit) {
-    Box(Modifier.size(46.dp).glass(23).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.pressScale().size(46.dp).glass(23).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Glyph(icon, label, tint)
     }
 }
@@ -26,7 +26,7 @@ fun RoundButton(icon: Int, label: String, tint: Color = Ink, onClick: () -> Unit
 @Composable
 fun Page(title: String, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = close)
-    Surface(Modifier.fillMaxSize(), color = Background) {
+    Surface(Modifier.fillMaxSize().entrance(), color = Background) {
         Column {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 RoundButton(R.drawable.ic_back, "Voltar", onClick = close)

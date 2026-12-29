@@ -1,5 +1,8 @@
 package app.minidiscord
 
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.gestures.detectTapGestures
+import android.content.pm.ActivityInfo
 import android.os.Handler
 import android.os.Looper
 import android.app.Activity
@@ -79,11 +82,21 @@ fun ShareViewer(person: Person, track: VideoTrack, close: () -> Unit) {
     var zoom by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     val activity = LocalContext.current as? Activity
+    var controls by remember { mutableStateOf(true) }
+    var list by remember { mutableStateOf(false) }
+    val viewers = Room.people.filter { it.watching == person.id && it.id != person.id }
     DisposableEffect(Unit) {
-        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     }
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).clipToBounds(), Alignment.Center) {
+    LaunchedEffect(controls, list) {
+        if (controls && !list) {
+            delay(4000)
+            controls = false
+        }
+    }
+    if (list) ViewersDialog(viewers) { list = false }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).clipToBounds().entrance(), Alignment.Center) {
         val density = LocalDensity.current
         val boxWidth = with(density) { maxWidth.toPx() }
         val boxHeight = with(density) { maxHeight.toPx() }
@@ -93,7 +106,7 @@ fun ShareViewer(person: Person, track: VideoTrack, close: () -> Unit) {
         val size = with(density) { Modifier.requiredSize((width * zoom).toDp(), (height * zoom).toDp()) }
         Video(track, Modifier.offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }.then(size)) { ratio = it }
         Box(
-            Modifier.fillMaxSize().pointerInput(width, height, boxWidth, boxHeight) {
+            Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { controls = !controls } }.pointerInput(width, height, boxWidth, boxHeight) {
                 detectTransformGestures { centroid, pan, change, _ ->
                     val next = (zoom * change).coerceIn(1f, 5f)
                     val point = centroid - Offset(boxWidth / 2, boxHeight / 2)
@@ -105,15 +118,22 @@ fun ShareViewer(person: Person, track: VideoTrack, close: () -> Unit) {
                 }
             },
         )
+        if (controls) {
         Row(
             Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color(0x99000000)).padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(close) { Glyph(R.drawable.ic_close, "Fechar") }
-            Text(person.name, Modifier.weight(1f))
+            Text(person.name, Modifier.weight(1f), maxLines = 1)
+            TextButton({ list = true }) {
+                Glyph(R.drawable.ic_eye_on, "Quem está assistindo", Ink, 20.dp)
+                Text("  ${viewers.size}")
+            }
+            IconButton({ activity?.let { enterPip(it) } }) { Glyph(R.drawable.ic_pip, "Janelinha") }
             TextButton({ Room.askQuality(person.id, "low") }) { Text("Baixa") }
             TextButton({ Room.askQuality(person.id, "balanced") }) { Text("Média") }
             TextButton({ Room.askQuality(person.id, "high") }) { Text("Alta") }
+        }
         }
         if (zoom > 1f) {
             TextButton(
@@ -121,5 +141,12 @@ fun ShareViewer(person: Person, track: VideoTrack, close: () -> Unit) {
                 Modifier.align(Alignment.BottomCenter).padding(16.dp).background(Color(0x99000000), CardShape),
             ) { Text("Voltar ao tamanho normal") }
         }
+    }
+}
+
+@Composable
+fun PipVideo(track: VideoTrack) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Video(track, Modifier.fillMaxSize()) { }
     }
 }
