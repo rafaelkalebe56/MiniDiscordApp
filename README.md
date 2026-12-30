@@ -21,6 +21,9 @@ O projeto começa a ser versionado na **1.0.1**, no formato `MAIOR.MENOR.CORREÇ
 | `x.1.x` (menor) | Funcionalidade nova e maior, ou refatoração de blocos maiores. |
 | `1.x.x` (maior) | Refatoração parcial ou total, com quebra de compatibilidade em partes maiores do código. |
 
+### 1.2.1
+- Corrige a falha de compilação da 1.2.0
+
 ### 1.2.0
 - Janelinha flutuante para assistir fora do app
 - Ícone de olho com quem está assistindo

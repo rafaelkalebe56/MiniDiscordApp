@@ -22,16 +22,6 @@ class MainActivity : ComponentActivity() {
         Room.pip = isInPictureInPictureMode
     }
 
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        enterPip(this)
-    }
-
-    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
-        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        Room.pip = isInPictureInPictureMode
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Room.init(application)
